@@ -15,6 +15,7 @@ import org.elasticsearch.index.query.BoolQueryBuilder;
 import org.elasticsearch.index.query.MatchQueryBuilder;
 import org.elasticsearch.index.query.NestedQueryBuilder;
 import org.springframework.stereotype.Component;
+import org.elasticsearch.index.query.QueryBuilders;
 
 /**
  * Apply a filter if the current logged in user is a Trust user
@@ -27,6 +28,9 @@ public class TrustRoleBasedFilterStrategy implements RoleBasedFilterStrategy {
   public static final String TRUST_STATUS_COLUMN_FILTER = "personTrustStatus";
   private static final String COLUMN_FILTER = "trusts.trustId";
   private static final String STATUS_FIELD = "trusts.status";
+  private static final String TIS_ADMIN = "HEE TIS Admin";
+  private static final String TRUST_OBSERVER = "HEE Trust Observer";
+  private static final String TRUST_ADMIN = "HEE Trust Admin";
 
   /**
    * If the user has assigned trusts, match people with at least one of those trusts. When the
@@ -36,10 +40,33 @@ public class TrustRoleBasedFilterStrategy implements RoleBasedFilterStrategy {
   @Override
   public Optional<Tuple<String, BoolQueryBuilder>> getFilter(List<ColumnFilter> columnFilters) {
     UserProfile currentUserProfile = TisSecurityHelper.getProfileFromContext();
+
+    Set<String> roles = currentUserProfile.getRoles();
+
+    if (roles != null && roles.contains(TIS_ADMIN)) {
+      return Optional.empty();
+    }
+
+    boolean hasTrustRole = roles != null && (roles.contains(TRUST_OBSERVER) || roles.contains(TRUST_ADMIN));
+
     Set<Trust> assignedTrusts = currentUserProfile.getAssignedTrusts();
+
+    if (hasTrustRole && CollectionUtils.isEmpty(assignedTrusts)) {
+      BoolQueryBuilder noAccessFilter = new BoolQueryBuilder();
+      noAccessFilter.mustNot(QueryBuilders.matchAllQuery());
+
+      return Optional.of(new Tuple<>(COLUMN_FILTER, noAccessFilter));
+    }
+
     if (CollectionUtils.isNotEmpty(assignedTrusts)) {
       boolean filterActive = containsActiveFilter(columnFilters);
       BoolQueryBuilder trustRoleFilter = new BoolQueryBuilder();
+      assignedTrusts.forEach(trust -> trustRoleFilter.should(
+          new NestedQueryBuilder("trusts", new MatchQueryBuilder(COLUMN_FILTER, trust.getId()),
+              ScoreMode.None)));
+
+      trustRoleFilter.minimumShouldMatch(1);
+
       assignedTrusts.forEach(t -> {
         BoolQueryBuilder trustQuery = new BoolQueryBuilder()
             .must(new MatchQueryBuilder(COLUMN_FILTER, t.getId()));
