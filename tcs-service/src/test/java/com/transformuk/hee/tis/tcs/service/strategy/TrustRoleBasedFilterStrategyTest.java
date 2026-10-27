@@ -1,35 +1,39 @@
 package com.transformuk.hee.tis.tcs.service.strategy;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.google.common.collect.Sets;
 import com.transformuk.hee.tis.security.model.Trust;
 import com.transformuk.hee.tis.tcs.TestUtils;
-import com.transformuk.hee.tis.tcs.api.enumeration.PersonTrustStatus;
-import com.transformuk.hee.tis.tcs.service.model.ColumnFilter;
 import java.util.Collections;
-import java.util.List;
+import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.elasticsearch.common.collect.Tuple;
 import org.elasticsearch.index.query.BoolQueryBuilder;
-import org.elasticsearch.index.query.NestedQueryBuilder;
-import org.elasticsearch.index.query.QueryBuilder;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 class TrustRoleBasedFilterStrategyTest {
 
-  private TrustRoleBasedFilterStrategy strategy;
+  private final TrustRoleBasedFilterStrategy strategy =
+      new TrustRoleBasedFilterStrategy();
 
-  @BeforeEach
-  void setUp() {
-    strategy = new TrustRoleBasedFilterStrategy();
+  private static Stream<Arguments> trustScenarios() {
+    return Stream.of(
+        Arguments.of("HEE Trust Observer", 0, true),
+        Arguments.of("HEE Trust Observer", 1, false),
+        Arguments.of("HEE Trust Observer", 2, false),
+        Arguments.of("HEE Trust Admin", 0, true),
+        Arguments.of("HEE Trust Admin", 1, false),
+        Arguments.of("HEE Trust Admin", 2, false)
+    );
   }
 
   @AfterEach
@@ -37,65 +41,61 @@ class TrustRoleBasedFilterStrategyTest {
     SecurityContextHolder.clearContext();
   }
 
-  private static List<ColumnFilter> trustStatusFilter(PersonTrustStatus status) {
-    return Collections.singletonList(
-        new ColumnFilter("personTrustStatus", Collections.singletonList(status)));
-  }
+  @ParameterizedTest(name = "{0}, assigned Trusts: {1}")
+  @MethodSource("trustScenarios")
+  void shouldApplyTrustRestrictions(
+      String role, int trustCount, boolean expectedNoAccess) {
 
-  @ParameterizedTest
-  @NullAndEmptySource
-  void getFilterShouldReturnEmptyWhenUserHasNoTrusts(Set<Trust> assignedTrusts) {
-    TestUtils.mockUserProfileWithAssociatedTrusts("user", assignedTrusts);
+    Set<Trust> trusts = createTrusts(trustCount);
 
-    Optional<Tuple<String, BoolQueryBuilder>> filter = strategy
-        .getFilter(trustStatusFilter(PersonTrustStatus.ACTIVE));
+    TestUtils.mockUserProfileWithRolesAndAssociations(
+        "testuser",
+        Collections.singleton(role),
+        trusts,
+        Collections.emptySet());
 
-    assertThat(filter).isEmpty();
-  }
+    Optional<Tuple<String, BoolQueryBuilder>> result =
+        strategy.getFilter(Collections.emptyList());
 
-  @ParameterizedTest
-  @EnumSource(value = PersonTrustStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "ACTIVE")
-  void getFilterShouldNotIncludeStatusWhenNotActive(PersonTrustStatus trustStatus) {
-    TestUtils.mockUserProfileWithAssociatedTrusts("user",
-        Sets.newHashSet(new Trust(1L, "ABC", "Trust 1")));
+    assertTrue(result.isPresent());
 
-    Optional<Tuple<String, BoolQueryBuilder>> filter = strategy
-        .getFilter(trustStatusFilter(trustStatus));
+    BoolQueryBuilder query = result.get().v2();
 
-    assertThat(filter).isPresent();
-    assertThat(filter.get().v1()).isEqualTo("trusts.trustId");
-    assertThat(filter.get().v2().toString())
-        .contains("\"trusts.trustId\"")
-        .doesNotContain("\"trusts.status\"");
-  }
-
-  @ParameterizedTest
-  @NullAndEmptySource
-  void getFilterShouldNotIncludeStatusWhenNoTrustStatusFilter(List<ColumnFilter> columnFilters) {
-    TestUtils.mockUserProfileWithAssociatedTrusts("user",
-        Sets.newHashSet(new Trust(1L, "ABC", "Trust 1")));
-
-    Optional<Tuple<String, BoolQueryBuilder>> filter = strategy.getFilter(columnFilters);
-
-    assertThat(filter).isPresent();
-    assertThat(filter.get().v2().toString()).doesNotContain("\"trusts.status\"");
+    if (expectedNoAccess) {
+      assertEquals(1, query.mustNot().size());
+      assertEquals("trusts.trustId", result.get().v1());
+      assertTrue(query.toString().contains("\"match_all\""));
+    } else {
+      assertEquals(trustCount, query.should().size());
+      assertEquals("trusts.trustId", result.get().v1());
+      assertTrue(query.toString().contains("trusts.trustId"));
+      assertFalse(query.toString().contains("\"match_all\""));
+    }
   }
 
   @Test
-  void getFilterShouldCombineTrustIdAndActiveStatusInSameNestedQuery() {
-    TestUtils.mockUserProfileWithAssociatedTrusts("user",
-        Sets.newHashSet(new Trust(1L, "ABC", "Trust 1"), new Trust(2L, "DEF", "Trust 2")));
+  void shouldNotRestrictTisAdmin() {
+    TestUtils.mockUserProfileWithRolesAndAssociations(
+        "testuser",
+        Set.of("HEE TIS Admin", "HEE Trust Observer"),
+        Collections.emptySet(),
+        Collections.emptySet());
 
-    Optional<Tuple<String, BoolQueryBuilder>> filter = strategy
-        .getFilter(trustStatusFilter(PersonTrustStatus.ACTIVE));
+    Optional<Tuple<String, BoolQueryBuilder>> result =
+        strategy.getFilter(Collections.emptyList());
 
-    assertThat(filter).isPresent();
-    BoolQueryBuilder trustFilter = filter.get().v2();
-    assertThat(trustFilter.should()).hasSize(2);
-    for (QueryBuilder should : trustFilter.should()) {
-      assertThat(should).isInstanceOf(NestedQueryBuilder.class);
-      String nested = ((NestedQueryBuilder) should).query().toString();
-      assertThat(nested).contains("\"trusts.trustId\"", "\"trusts.status\"", "\"ACTIVE\"");
+    assertFalse(result.isPresent());
+  }
+
+  private static Set<Trust> createTrusts(int count) {
+    Set<Trust> trusts = new HashSet<>();
+
+    for (int i = 1; i <= count; i++) {
+      Trust trust = new Trust();
+      trust.setId((long) i);
+      trusts.add(trust);
     }
+
+    return trusts;
   }
 }
