@@ -210,7 +210,9 @@ public class ProgrammeMembershipResource {
    * @return the ResponseEntity with status 200 (OK)
    * @deprecated Use {@link #deleteProgrammeMembershipByUuid(UUID)} instead.
    */
-  @Deprecated()
+  @Deprecated(
+      since = "1.0.0",
+      forRemoval = true))
   @PostMapping("/programme-memberships/delete/")
   @PreAuthorize("hasAuthority('tcs:delete:entities')")
   public ResponseEntity<Void> deleteProgrammeMembershipAndItsCurriculum(
