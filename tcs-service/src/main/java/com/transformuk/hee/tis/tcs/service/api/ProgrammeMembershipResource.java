@@ -212,7 +212,7 @@ public class ProgrammeMembershipResource {
    */
   @Deprecated(
       since = "6.68.0",
-      forRemoval = true))
+      forRemoval = true)
   @PostMapping("/programme-memberships/delete/")
   @PreAuthorize("hasAuthority('tcs:delete:entities')")
   public ResponseEntity<Void> deleteProgrammeMembershipAndItsCurriculum(
