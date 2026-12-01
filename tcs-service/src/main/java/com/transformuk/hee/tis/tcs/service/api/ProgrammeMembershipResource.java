@@ -211,7 +211,7 @@ public class ProgrammeMembershipResource {
    * @deprecated Use {@link #deleteProgrammeMembershipByUuid(UUID)} instead.
    */
   @Deprecated(
-      since = "1.0.0",
+      since = "6.68.0",
       forRemoval = true))
   @PostMapping("/programme-memberships/delete/")
   @PreAuthorize("hasAuthority('tcs:delete:entities')")
