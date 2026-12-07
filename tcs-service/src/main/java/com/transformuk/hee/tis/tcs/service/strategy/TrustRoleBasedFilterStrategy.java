@@ -43,12 +43,12 @@ public class TrustRoleBasedFilterStrategy implements RoleBasedFilterStrategy {
 
     Set<String> roles = currentUserProfile.getRoles();
 
-    if (roles != null && roles.contains(TIS_ADMIN)) {
+    if (CollectionUtils.isNotEmpty(roles) && roles.contains(TIS_ADMIN)) {
       return Optional.empty();
     }
 
-    boolean hasTrustRole =
-        roles != null && (roles.contains(TRUST_OBSERVER) || roles.contains(TRUST_ADMIN));
+    boolean hasTrustRole = CollectionUtils.isNotEmpty(roles)
+        && (roles.contains(TRUST_OBSERVER) || roles.contains(TRUST_ADMIN));
 
     Set<Trust> assignedTrusts = currentUserProfile.getAssignedTrusts();
 

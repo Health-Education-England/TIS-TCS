@@ -33,11 +33,11 @@ public class ProgrammeBasedFilterStrategy implements RoleBasedFilterStrategy {
 
     Set<String> roles = currentUserProfile.getRoles();
 
-    if (roles != null && roles.contains(TIS_ADMIN)) {
+    if (CollectionUtils.isNotEmpty(roles) && roles.contains(TIS_ADMIN)) {
       return Optional.empty();
     }
 
-    boolean hasProgrammeRole = roles != null
+    boolean hasProgrammeRole = CollectionUtils.isNotEmpty(roles)
         && (roles.contains(PROGRAMME_OBSERVER) || roles.contains(PROGRAMME_ADMIN));
 
     Set<Programme> assignedProgrammes = currentUserProfile.getAssignedProgrammes();

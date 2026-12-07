@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -52,10 +51,11 @@ import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.MockitoAnnotations;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -70,6 +70,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+@ExtendWith(MockitoExtension.class)
 @SpringBootTest(classes = Application.class)
 public class PersonResource2Test {
 
@@ -119,8 +120,6 @@ public class PersonResource2Test {
 
   @BeforeEach
   void setup() {
-    MockitoAnnotations.initMocks(this);
-
     PersonResource personResource = new PersonResource(personServiceMock,
         placementViewRepositoryMock,
         placementViewMapperMock, placementViewDecoratorMock, personViewDecoratorMock,
@@ -343,9 +342,6 @@ public class PersonResource2Test {
   @MethodSource("peopleAccessArguments")
   void shouldApplyPeopleAccessRulesForAllACScenarios(
       PeopleAccessScenario scenario) throws Exception {
-
-    reset(personElasticSearchServiceMock, personViewDecoratorMock);
-
     Set<Trust> trusts = createTrusts(scenario.trustCount);
     Set<Programme> programmes = createProgrammes(scenario.programmeCount);
 
