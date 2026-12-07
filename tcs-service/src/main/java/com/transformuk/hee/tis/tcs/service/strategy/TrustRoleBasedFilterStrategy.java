@@ -62,20 +62,21 @@ public class TrustRoleBasedFilterStrategy implements RoleBasedFilterStrategy {
     if (CollectionUtils.isNotEmpty(assignedTrusts)) {
       boolean filterActive = containsActiveFilter(columnFilters);
       BoolQueryBuilder trustRoleFilter = new BoolQueryBuilder();
-      assignedTrusts.forEach(trust -> trustRoleFilter.should(
-          new NestedQueryBuilder("trusts", new MatchQueryBuilder(COLUMN_FILTER, trust.getId()),
-              ScoreMode.None)));
-
-      trustRoleFilter.minimumShouldMatch(1);
-
       assignedTrusts.forEach(t -> {
         BoolQueryBuilder trustQuery = new BoolQueryBuilder()
             .must(new MatchQueryBuilder(COLUMN_FILTER, t.getId()));
+
         if (filterActive) {
-          trustQuery.must(new MatchQueryBuilder(STATUS_FIELD, PersonTrustStatus.ACTIVE.name()));
+          trustQuery.must(new MatchQueryBuilder(
+              STATUS_FIELD, PersonTrustStatus.ACTIVE.name()));
         }
-        trustRoleFilter.should(new NestedQueryBuilder("trusts", trustQuery, ScoreMode.None));
+
+        trustRoleFilter.should(
+            new NestedQueryBuilder("trusts", trustQuery, ScoreMode.None));
       });
+
+      trustRoleFilter.minimumShouldMatch(1);
+
       return Optional.of(new Tuple<>(COLUMN_FILTER, trustRoleFilter));
     }
     return Optional.empty();
