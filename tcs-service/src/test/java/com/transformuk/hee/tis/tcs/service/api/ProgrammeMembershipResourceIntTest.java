@@ -1332,6 +1332,92 @@ class ProgrammeMembershipResourceIntTest {
 
   @Test
   @Transactional
+  void deleteProgrammeMembershipByUuidShouldDeleteProgrammeMembershipAndCurriculumMemberships()
+      throws Exception {
+    // given
+    programmeMembershipRepository.deleteAll();
+    personRepository.saveAndFlush(person);
+    programmeMembership.setPerson(person);
+
+    CurriculumMembership curriculumMembership2 = new CurriculumMembership()
+        .intrepidId(DEFAULT_INTREPID_ID)
+        .curriculumStartDate(DEFAULT_CURRICULUM_START_DATE)
+        .curriculumEndDate(DEFAULT_CURRICULUM_END_DATE)
+        .periodOfGrace(DEFAULT_PERIOD_OF_GRACE)
+        .curriculumCompletionDate(DEFAULT_CURRICULUM_COMPLETION_DATE);
+    curriculumMembership.setProgrammeMembership(programmeMembership);
+    curriculumMembership2.setProgrammeMembership(programmeMembership);
+    programmeMembership.setCurriculumMemberships(
+        Sets.newLinkedHashSet(curriculumMembership, curriculumMembership2));
+    ProgrammeMembership saved = programmeMembershipRepository.saveAndFlush(programmeMembership);
+    UUID uuid = saved.getUuid();
+
+    assertThat(programmeMembershipRepository.findAll()).hasSize(1);
+    assertThat(curriculumMembershipRepository.findAll()).hasSize(2);
+
+    // when
+    restProgrammeMembershipMockMvc
+        .perform(delete("/api/programme-memberships/uuid/{uuid}", uuid)
+            .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk());
+
+    // then
+    assertThat(programmeMembershipRepository.findByUuid(uuid)).isNotPresent();
+    assertThat(programmeMembershipRepository.findAll()).isEmpty();
+    assertThat(curriculumMembershipRepository.findAll()).isEmpty();
+  }
+
+  @Test
+  @Transactional
+  void deleteProgrammeMembershipByUuidShouldNotAffectOtherProgrammeMemberships()
+      throws Exception {
+    // given
+    programmeMembershipRepository.deleteAll();
+    personRepository.saveAndFlush(person);
+
+    programmeMembership.setPerson(person);
+    programmeMembership.setCurriculumMemberships(Sets.newLinkedHashSet(curriculumMembership));
+    curriculumMembership.setProgrammeMembership(programmeMembership);
+    ProgrammeMembership toDelete = programmeMembershipRepository.saveAndFlush(programmeMembership);
+
+    programmeMembership1.setPerson(person);
+    programmeMembership1.setCurriculumMemberships(Sets.newLinkedHashSet(curriculumMembership1));
+    curriculumMembership1.setProgrammeMembership(programmeMembership1);
+    ProgrammeMembership toKeep = programmeMembershipRepository.saveAndFlush(programmeMembership1);
+
+    // when
+    restProgrammeMembershipMockMvc
+        .perform(delete("/api/programme-memberships/uuid/{uuid}", toDelete.getUuid())
+            .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk());
+
+    // then
+    assertThat(programmeMembershipRepository.findByUuid(toDelete.getUuid())).isNotPresent();
+    assertThat(programmeMembershipRepository.findByUuid(toKeep.getUuid())).isPresent();
+    assertThat(curriculumMembershipRepository.findAll()).hasSize(1);
+  }
+
+  @Test
+  @Transactional
+  void deleteProgrammeMembershipByUuidShouldReturnNotFoundWhenUuidDoesNotExist()
+      throws Exception {
+    // given
+    int pmSizeBefore = programmeMembershipRepository.findAll().size();
+    int cmSizeBefore = curriculumMembershipRepository.findAll().size();
+
+    // when
+    restProgrammeMembershipMockMvc
+        .perform(delete("/api/programme-memberships/uuid/{uuid}", UUID.randomUUID())
+            .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isNotFound());
+
+    // then
+    assertThat(programmeMembershipRepository.findAll()).hasSize(pmSizeBefore);
+    assertThat(curriculumMembershipRepository.findAll()).hasSize(cmSizeBefore);
+  }
+
+  @Test
+  @Transactional
   void deleteProgrammeMembershipShouldUpdatePersonStatus()
       throws Exception {
     // given
