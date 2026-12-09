@@ -537,6 +537,43 @@ public class ProgrammeMembershipServiceImplTest {
   }
 
   @Test
+  public void findProgrammeMembershipsForTraineeShouldIncludePmWithNoCurriculumMemberships() {
+    ProgrammeMembership emptyPm = new ProgrammeMembership();
+    emptyPm.setUuid(UUID.randomUUID());
+    emptyPm.setProgramme(programme);
+    emptyPm.setPerson(person);
+    emptyPm.setCurriculumMemberships(Sets.newLinkedHashSet());
+
+    when(programmeMembershipRepositoryMock.findByTraineeId(TRAINEE_ID))
+        .thenReturn(Lists.newArrayList(emptyPm));
+
+    List<ProgrammeMembershipCurriculaDTO> result = testObj
+        .findProgrammeMembershipsForTrainee(TRAINEE_ID);
+
+    Assert.assertEquals(1, result.size());
+    Assert.assertEquals(emptyPm.getUuid(), result.get(0).getUuid());
+    Assert.assertTrue(result.get(0).getCurriculumMemberships().isEmpty());
+    Assert.assertNull(result.get(0).getCurriculumDTO());
+  }
+
+  @Test
+  public void findProgrammeMembershipsForTraineeRolledUpShouldExcludePmWithNoCurriculumMemberships() {
+    ProgrammeMembership emptyPm = new ProgrammeMembership();
+    emptyPm.setUuid(UUID.randomUUID());
+    emptyPm.setProgramme(programme);
+    emptyPm.setPerson(person);
+    emptyPm.setCurriculumMemberships(Sets.newLinkedHashSet());
+
+    when(programmeMembershipRepositoryMock.findByTraineeId(TRAINEE_ID))
+        .thenReturn(Lists.newArrayList(emptyPm));
+
+    List<ProgrammeMembershipCurriculaDTO> result = testObj
+        .findProgrammeMembershipsForTraineeRolledUp(TRAINEE_ID);
+
+    Assert.assertTrue(result.isEmpty());
+  }
+
+  @Test
   public void testProgrammeMembershipWithCertificateType() {
     //TODO: vary no. of CMs per PM
     LocalDate pm1DateFrom = LocalDate.of(2019, 12, 31);

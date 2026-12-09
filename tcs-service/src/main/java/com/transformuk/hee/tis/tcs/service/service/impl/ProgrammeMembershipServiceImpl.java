@@ -29,10 +29,8 @@ import com.transformuk.hee.tis.tcs.service.service.mapper.CurriculumMembershipMa
 import com.transformuk.hee.tis.tcs.service.service.mapper.ProgrammeMembershipDtoMapper;
 import com.transformuk.hee.tis.tcs.service.service.mapper.ProgrammeMembershipMapper;
 import com.transformuk.hee.tis.tcs.service.service.mapper.ProgrammeMembershipSummaryDtoMapper;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,7 +39,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.apache.commons.collections4.CollectionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -353,7 +350,9 @@ public class ProgrammeMembershipServiceImpl implements ProgrammeMembershipServic
     Preconditions.checkNotNull(traineeId);
 
     List<ProgrammeMembershipCurriculaDTO> programmeMembershipsForTrainee
-        = findProgrammeMembershipsForTrainee(traineeId);
+        = findProgrammeMembershipsForTrainee(traineeId).stream()
+        .filter(pm -> CollectionUtils.isNotEmpty(pm.getCurriculumMemberships()))
+        .collect(Collectors.toList());
 
     List<ProgrammeMembershipCurriculaDTO> result = Lists.newArrayList();
     if (CollectionUtils.isNotEmpty(programmeMembershipsForTrainee)) {
@@ -418,29 +417,12 @@ public class ProgrammeMembershipServiceImpl implements ProgrammeMembershipServic
 
     if (CollectionUtils.isNotEmpty(foundProgrammeMemberships)) {
       trainingNumberService.populateTrainingNumbers(foundProgrammeMemberships);
-      List<ProgrammeMembershipDTO> programmeMembershipDtos = programmeMembershipMapper
-          .allEntityToDto(foundProgrammeMemberships);
-      return attachCurricula(mergeByUuid(programmeMembershipDtos));
+      List<ProgrammeMembershipDTO> programmeMembershipDtos = foundProgrammeMemberships.stream()
+          .map(programmeMembershipMapper::toDto)
+          .collect(Collectors.toList());
+      return attachCurricula(programmeMembershipDtos);
     }
     return Collections.emptyList();
-  }
-
-  /**
-   * Collapse programme memberships sharing a UUID into one entry, combining their curriculum
-   * memberships. Order is preserved and entries without a UUID are left untouched.
-   */
-  private static List<ProgrammeMembershipDTO> mergeByUuid(List<ProgrammeMembershipDTO> dtos) {
-    Map<Object, ProgrammeMembershipDTO> merged = new LinkedHashMap<>();
-    dtos.forEach(dto -> merged.merge(dto.getUuid() != null ? dto.getUuid() : new Object(), dto,
-        (existing, other) -> {
-          existing.setCurriculumMemberships(Stream.concat(
-                  existing.getCurriculumMemberships().stream(),
-                  other.getCurriculumMemberships().stream())
-              .distinct()
-              .collect(Collectors.toList()));
-          return existing;
-        }));
-    return new ArrayList<>(merged.values());
   }
 
   @Transactional(readOnly = true)
