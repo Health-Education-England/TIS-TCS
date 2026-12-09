@@ -385,12 +385,48 @@ public class ProgrammeMembershipServiceImplTest {
         .findProgrammeMembershipsForTrainee(TRAINEE_ID);
 
     Assert.assertNotNull(result);
-    Assert.assertEquals(2, result.size());
-    Assert.assertEquals(PROGRAMME_MEMBERSHIP_ID_1, result.get(0).getUuid());
-    Assert.assertEquals(CURRICULUM_MEMBERSHIP_ID_1, result.get(0).getId());
+    Assert.assertEquals(1, result.size());
     ProgrammeMembershipCurriculaDTO programmeMembershipCurriculaDTO = result.get(0);
+    Assert.assertEquals(PROGRAMME_MEMBERSHIP_ID_1, programmeMembershipCurriculaDTO.getUuid());
     Assert.assertEquals(PROGRAMME_NAME, programmeMembershipCurriculaDTO.getProgrammeName());
     Assert.assertEquals(PROGRAMME_NUMBER1, programmeMembershipCurriculaDTO.getProgrammeNumber());
+    List<CurriculumMembershipDTO> cms = programmeMembershipCurriculaDTO.getCurriculumMemberships();
+    Assert.assertEquals(2, cms.size());
+    Assert.assertTrue(cms.stream()
+        .anyMatch(cm -> CURRICULUM_MEMBERSHIP_ID_1.equals(cm.getId())));
+    Assert.assertTrue(cms.stream()
+        .anyMatch(cm -> CURRICULUM_MEMBERSHIP_ID_2.equals(cm.getId())));
+  }
+
+  @Test
+  public void findProgrammeMembershipsForTraineeShouldReturnOneEntryPerProgrammeMembershipUuid() {
+    UUID otherUuid = UUID.randomUUID();
+    ProgrammeMembership programmeMembership2 = new ProgrammeMembership();
+    programmeMembership2.setUuid(otherUuid);
+    programmeMembership2.setProgramme(programme);
+    programmeMembership2.setProgrammeMembershipType(PROGRAMME_MEMBERSHIP_TYPE);
+    programmeMembership2.setProgrammeStartDate(PROGRAMME_START_DATE);
+    programmeMembership2.setProgrammeEndDate(PROGRAMME_END_DATE);
+    programmeMembership2.setPerson(person);
+    CurriculumMembership curriculumMembership3 = new CurriculumMembership();
+    curriculumMembership3.setId(9999L);
+    curriculumMembership3.setCurriculumId(6L);
+    curriculumMembership3.setProgrammeMembership(programmeMembership2);
+    programmeMembership2.setCurriculumMemberships(Sets.newLinkedHashSet(curriculumMembership3));
+
+    when(programmeMembershipRepositoryMock.findByTraineeId(TRAINEE_ID))
+        .thenReturn(Lists.newArrayList(programmeMembership1, programmeMembership2));
+
+    List<ProgrammeMembershipCurriculaDTO> result = testObj
+        .findProgrammeMembershipsForTrainee(TRAINEE_ID);
+
+    Assert.assertEquals(2, result.size());
+    Assert.assertEquals(PROGRAMME_MEMBERSHIP_ID_1, result.get(0).getUuid());
+    Assert.assertEquals(2, result.get(0).getCurriculumMemberships().size());
+    Assert.assertEquals(otherUuid, result.get(1).getUuid());
+    Assert.assertEquals(1, result.get(1).getCurriculumMemberships().size());
+    Assert.assertEquals(Long.valueOf(9999L),
+        result.get(1).getCurriculumMemberships().get(0).getId());
   }
 
   @Test
@@ -408,9 +444,9 @@ public class ProgrammeMembershipServiceImplTest {
         .findProgrammeMembershipsForTrainee(TRAINEE_ID);
 
     Assert.assertNotNull(result);
-    Assert.assertEquals(2, result.size());
+    Assert.assertEquals(1, result.size());
     Assert.assertEquals(trainingNumberDto, result.get(0).getTrainingNumber());
-    Assert.assertEquals(trainingNumberDto, result.get(1).getTrainingNumber());
+    Assert.assertEquals(2, result.get(0).getCurriculumMemberships().size());
 
     verify(trainingNumberService, atMostOnce()).populateTrainingNumbers(anyList());
   }
