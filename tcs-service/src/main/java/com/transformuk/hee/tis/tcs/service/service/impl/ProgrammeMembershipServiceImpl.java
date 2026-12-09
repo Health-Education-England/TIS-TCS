@@ -350,7 +350,9 @@ public class ProgrammeMembershipServiceImpl implements ProgrammeMembershipServic
     Preconditions.checkNotNull(traineeId);
 
     List<ProgrammeMembershipCurriculaDTO> programmeMembershipsForTrainee
-        = findProgrammeMembershipsForTrainee(traineeId);
+        = findProgrammeMembershipsForTrainee(traineeId).stream()
+        .filter(pm -> CollectionUtils.isNotEmpty(pm.getCurriculumMemberships()))
+        .collect(Collectors.toList());
 
     List<ProgrammeMembershipCurriculaDTO> result = Lists.newArrayList();
     if (CollectionUtils.isNotEmpty(programmeMembershipsForTrainee)) {
@@ -415,8 +417,9 @@ public class ProgrammeMembershipServiceImpl implements ProgrammeMembershipServic
 
     if (CollectionUtils.isNotEmpty(foundProgrammeMemberships)) {
       trainingNumberService.populateTrainingNumbers(foundProgrammeMemberships);
-      List<ProgrammeMembershipDTO> programmeMembershipDtos = programmeMembershipMapper
-          .allEntityToDto(foundProgrammeMemberships);
+      List<ProgrammeMembershipDTO> programmeMembershipDtos = foundProgrammeMemberships.stream()
+          .map(programmeMembershipMapper::toDto)
+          .collect(Collectors.toList());
       return attachCurricula(programmeMembershipDtos);
     }
     return Collections.emptyList();
