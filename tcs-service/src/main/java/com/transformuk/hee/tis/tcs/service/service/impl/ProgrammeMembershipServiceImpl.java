@@ -438,21 +438,12 @@ public class ProgrammeMembershipServiceImpl implements ProgrammeMembershipServic
     }
     trainingNumberService.populateTrainingNumbers(foundProgrammeMemberships);
 
-    // group by UUID so there's one DTO per programme membership, keeping all curriculum
-    // memberships (and programme memberships without any)
-    Map<UUID, ProgrammeMembershipDTO> grouped = new LinkedHashMap<>();
-    for (ProgrammeMembership pm : foundProgrammeMemberships) {
-      ProgrammeMembershipDTO dto = programmeMembershipMapper.toDto(pm);
-      ProgrammeMembershipDTO existing = grouped.get(dto.getUuid());
-      if (existing == null) {
-        grouped.put(dto.getUuid(), dto);
-      } else {
-        dto.getCurriculumMemberships().stream()
-            .filter(cm -> !existing.getCurriculumMemberships().contains(cm))
-            .forEach(existing.getCurriculumMemberships()::add);
-      }
-    }
-    return attachCurricula(new ArrayList<>(grouped.values()));
+    // one DTO per programme membership (uuid is the primary key), with all its curriculum
+    // memberships, including programme memberships that have none
+    List<ProgrammeMembershipDTO> programmeMembershipDtos = foundProgrammeMemberships.stream()
+        .map(programmeMembershipMapper::toDto)
+        .collect(Collectors.toList());
+    return attachCurricula(programmeMembershipDtos);
   }
 
   @Transactional(readOnly = true)
