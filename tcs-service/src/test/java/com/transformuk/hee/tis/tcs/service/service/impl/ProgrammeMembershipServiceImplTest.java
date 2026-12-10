@@ -415,6 +415,109 @@ public class ProgrammeMembershipServiceImplTest {
     verify(trainingNumberService, atMostOnce()).populateTrainingNumbers(anyList());
   }
 
+  @Test(expected = NullPointerException.class)
+  public void findAllProgrammeMembershipsForTraineeShouldFailWhenTraineeIsNull() {
+    testObj.findAllProgrammeMembershipsForTrainee(null);
+  }
+
+  @Test
+  public void findAllProgrammeMembershipsForTraineeShouldReturnEmptyListWhenNoneFound() {
+    when(programmeMembershipRepositoryMock.findByTraineeId(TRAINEE_ID))
+        .thenReturn(Collections.emptyList());
+
+    List<ProgrammeMembershipCurriculaDTO> result =
+        testObj.findAllProgrammeMembershipsForTrainee(TRAINEE_ID);
+
+    Assert.assertNotNull(result);
+    Assert.assertTrue(result.isEmpty());
+  }
+
+  @Test
+  public void findAllProgrammeMembershipsForTraineeShouldGroupCurriculaByUuid() {
+    when(programmeMembershipRepositoryMock.findByTraineeId(TRAINEE_ID))
+        .thenReturn(Collections.singletonList(programmeMembership1));
+    when(curriculumRepositoryMock.findAllById(Sets.newLinkedHashSet(5L, 6L)))
+        .thenReturn(Lists.newArrayList(curriculum1, curriculum2));
+
+    List<ProgrammeMembershipCurriculaDTO> result =
+        testObj.findAllProgrammeMembershipsForTrainee(TRAINEE_ID);
+
+    Assert.assertEquals(1, result.size());
+    ProgrammeMembershipCurriculaDTO pmc = result.get(0);
+    Assert.assertEquals(PROGRAMME_MEMBERSHIP_ID_1, pmc.getUuid());
+    Assert.assertEquals(PROGRAMME_NAME, pmc.getProgrammeName());
+
+    List<CurriculumMembershipDTO> cms = pmc.getCurriculumMemberships();
+    Assert.assertEquals(2, cms.size());
+    Assert.assertTrue(cms.stream().anyMatch(cm -> CURRICULUM_MEMBERSHIP_ID_1.equals(cm.getId())));
+    Assert.assertTrue(cms.stream().anyMatch(cm -> CURRICULUM_MEMBERSHIP_ID_2.equals(cm.getId())));
+
+    List<CurriculumDTO> curricula = pmc.getCurricula();
+    Assert.assertEquals(2, curricula.size());
+    Assert.assertTrue(curricula.stream()
+        .anyMatch(c -> Long.valueOf(5L).equals(c.getId()) && "XXX".equals(c.getName())));
+    Assert.assertTrue(curricula.stream()
+        .anyMatch(c -> Long.valueOf(6L).equals(c.getId()) && "YYY".equals(c.getName())));
+  }
+
+  @Test
+  public void findAllProgrammeMembershipsForTraineeShouldNotDuplicateSharedCurriculum() {
+    curriculumMembership2.setCurriculumId(5L);
+    when(programmeMembershipRepositoryMock.findByTraineeId(TRAINEE_ID))
+        .thenReturn(Collections.singletonList(programmeMembership1));
+    when(curriculumRepositoryMock.findAllById(Sets.newLinkedHashSet(5L)))
+        .thenReturn(Lists.newArrayList(curriculum1));
+
+    List<ProgrammeMembershipCurriculaDTO> result =
+        testObj.findAllProgrammeMembershipsForTrainee(TRAINEE_ID);
+
+    Assert.assertEquals(1, result.size());
+    Assert.assertEquals(2, result.get(0).getCurriculumMemberships().size());
+    Assert.assertEquals(1, result.get(0).getCurricula().size());
+    Assert.assertEquals(Long.valueOf(5L), result.get(0).getCurricula().get(0).getId());
+  }
+
+  @Test
+  public void findAllProgrammeMembershipsForTraineeShouldIncludePmWithNoCurriculumMemberships() {
+    ProgrammeMembership emptyPm = new ProgrammeMembership();
+    UUID emptyUuid = UUID.randomUUID();
+    emptyPm.setUuid(emptyUuid);
+    emptyPm.setProgramme(programme);
+    emptyPm.setPerson(person);
+    emptyPm.setCurriculumMemberships(Sets.newLinkedHashSet());
+
+    when(programmeMembershipRepositoryMock.findByTraineeId(TRAINEE_ID))
+        .thenReturn(Lists.newArrayList(programmeMembership1, emptyPm));
+    when(curriculumRepositoryMock.findAllById(Sets.newLinkedHashSet(5L, 6L)))
+        .thenReturn(Lists.newArrayList(curriculum1, curriculum2));
+
+    List<ProgrammeMembershipCurriculaDTO> result =
+        testObj.findAllProgrammeMembershipsForTrainee(TRAINEE_ID);
+
+    Assert.assertEquals(2, result.size());
+    ProgrammeMembershipCurriculaDTO empty = result.stream()
+        .filter(pmc -> emptyUuid.equals(pmc.getUuid())).findFirst().orElseThrow(AssertionError::new);
+    Assert.assertTrue(empty.getCurriculumMemberships().isEmpty());
+    Assert.assertTrue(empty.getCurricula().isEmpty());
+    Assert.assertNull(empty.getCurriculumDTO());
+
+    ProgrammeMembershipCurriculaDTO full = result.stream()
+        .filter(pmc -> PROGRAMME_MEMBERSHIP_ID_1.equals(pmc.getUuid())).findFirst()
+        .orElseThrow(AssertionError::new);
+    Assert.assertEquals(2, full.getCurriculumMemberships().size());
+    Assert.assertEquals(2, full.getCurricula().size());
+  }
+
+  @Test
+  public void findAllProgrammeMembershipsForTraineeShouldPopulateTrainingNumbers() {
+    when(programmeMembershipRepositoryMock.findByTraineeId(TRAINEE_ID))
+        .thenReturn(Collections.singletonList(programmeMembership1));
+
+    testObj.findAllProgrammeMembershipsForTrainee(TRAINEE_ID);
+
+    verify(trainingNumberService).populateTrainingNumbers(anyList());
+  }
+
   @Test
   public void findProgrammeMembershipsForTraineeRolledUpShouldThrowExceptionWithWhenTraineeIdIsNull() {
     try {

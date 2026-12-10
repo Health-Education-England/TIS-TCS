@@ -29,8 +29,10 @@ import com.transformuk.hee.tis.tcs.service.service.mapper.CurriculumMembershipMa
 import com.transformuk.hee.tis.tcs.service.service.mapper.ProgrammeMembershipDtoMapper;
 import com.transformuk.hee.tis.tcs.service.service.mapper.ProgrammeMembershipMapper;
 import com.transformuk.hee.tis.tcs.service.service.mapper.ProgrammeMembershipSummaryDtoMapper;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -424,6 +426,37 @@ public class ProgrammeMembershipServiceImpl implements ProgrammeMembershipServic
 
   @Transactional(readOnly = true)
   @Override
+  public List<ProgrammeMembershipCurriculaDTO> findAllProgrammeMembershipsForTrainee(
+      Long traineeId) {
+    Preconditions.checkNotNull(traineeId);
+
+    List<ProgrammeMembership> foundProgrammeMemberships = programmeMembershipRepository
+        .findByTraineeId(traineeId);
+
+    if (CollectionUtils.isEmpty(foundProgrammeMemberships)) {
+      return Collections.emptyList();
+    }
+    trainingNumberService.populateTrainingNumbers(foundProgrammeMemberships);
+
+    // group by UUID so there's one DTO per programme membership, keeping all curriculum
+    // memberships (and programme memberships without any)
+    Map<UUID, ProgrammeMembershipDTO> grouped = new LinkedHashMap<>();
+    for (ProgrammeMembership pm : foundProgrammeMemberships) {
+      ProgrammeMembershipDTO dto = programmeMembershipMapper.toDto(pm);
+      ProgrammeMembershipDTO existing = grouped.get(dto.getUuid());
+      if (existing == null) {
+        grouped.put(dto.getUuid(), dto);
+      } else {
+        dto.getCurriculumMemberships().stream()
+            .filter(cm -> !existing.getCurriculumMemberships().contains(cm))
+            .forEach(existing.getCurriculumMemberships()::add);
+      }
+    }
+    return attachCurricula(new ArrayList<>(grouped.values()));
+  }
+
+  @Transactional(readOnly = true)
+  @Override
   public List<ProgrammeMembershipDTO> findProgrammeMembershipsByProgramme(
       Long programmeId) {
     Preconditions.checkNotNull(programmeId);
@@ -457,10 +490,16 @@ public class ProgrammeMembershipServiceImpl implements ProgrammeMembershipServic
       ProgrammeMembershipCurriculaDTO programmeMembershipCurriculaDto
           = new ProgrammeMembershipCurriculaDTO();
       BeanUtils.copyProperties(pm, programmeMembershipCurriculaDto);
+      Map<Long, CurriculumDTO> curriculaForPm = new LinkedHashMap<>();
       for (CurriculumMembershipDTO cm : pm.getCurriculumMemberships()) {
-        programmeMembershipCurriculaDto
-            .setCurriculumDTO(curriculumDTOMap.get(cm.getCurriculumId()));
+        CurriculumDTO curriculumDto = curriculumDTOMap.get(cm.getCurriculumId());
+        // deprecated single-curriculum field, behaviour retained for existing consumers
+        programmeMembershipCurriculaDto.setCurriculumDTO(curriculumDto);
+        if (curriculumDto != null) {
+          curriculaForPm.putIfAbsent(curriculumDto.getId(), curriculumDto);
+        }
       }
+      programmeMembershipCurriculaDto.setCurricula(new ArrayList<>(curriculaForPm.values()));
       result.add(programmeMembershipCurriculaDto);
     }
     return result;

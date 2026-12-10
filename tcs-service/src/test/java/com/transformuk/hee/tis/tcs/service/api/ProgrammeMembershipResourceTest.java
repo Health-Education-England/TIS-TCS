@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.google.common.collect.Lists;
+import com.transformuk.hee.tis.tcs.api.dto.CurriculumDTO;
 import com.transformuk.hee.tis.tcs.api.dto.CurriculumMembershipDTO;
 import com.transformuk.hee.tis.tcs.api.dto.ProgrammeMembershipCurriculaDTO;
 import com.transformuk.hee.tis.tcs.api.dto.ProgrammeMembershipDTO;
@@ -190,6 +191,129 @@ public class ProgrammeMembershipResourceTest {
         .andExpect(jsonPath("$.*.id").value(hasItem(PROGRAMME_MEMBERSHIP_ID.intValue())))
         .andExpect(status().isOk());
     verify(programmeMembershipServiceMock).findProgrammeMembershipDetailsByIds(ids);
+  }
+
+  @Test
+  public void getAllProgrammeMembershipsForTraineeShouldReturnGroupedMembershipsWithCurricula()
+      throws Exception {
+    CurriculumMembershipDTO cm1 = new CurriculumMembershipDTO();
+    cm1.setId(11L);
+    cm1.setCurriculumId(CURRICULUM_ID1);
+    CurriculumMembershipDTO cm2 = new CurriculumMembershipDTO();
+    cm2.setId(12L);
+    cm2.setCurriculumId(CURRICULUM_ID2);
+
+    CurriculumDTO curriculum1 = new CurriculumDTO();
+    curriculum1.setId(CURRICULUM_ID1);
+    curriculum1.setName("curriculum 1");
+    CurriculumDTO curriculum2 = new CurriculumDTO();
+    curriculum2.setId(CURRICULUM_ID2);
+    curriculum2.setName("curriculum 2");
+
+    ProgrammeMembershipCurriculaDTO pmc = new ProgrammeMembershipCurriculaDTO();
+    pmc.setUuid(PROGRAMME_UUID1);
+    pmc.setProgrammeId(1L);
+    pmc.setProgrammeName(PROGRAMME_NAME);
+    pmc.setProgrammeNumber(PROGRAMME_NUMBER);
+    pmc.setCurriculumMemberships(Lists.newArrayList(cm1, cm2));
+    pmc.setCurricula(Lists.newArrayList(curriculum1, curriculum2));
+
+    when(programmeMembershipServiceMock.findAllProgrammeMembershipsForTrainee(TRAINEE_ID_LONG))
+        .thenReturn(Lists.newArrayList(pmc));
+
+    mockMvc.perform(get("/api/trainee/{traineeId}/programme-memberships/all", TRAINEE_ID)
+            .contentType(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(content().contentType(MediaType.APPLICATION_JSON_VALUE))
+        .andExpect(jsonPath("$", hasSize(1)))
+        .andExpect(jsonPath("$[0].uuid").value(PROGRAMME_UUID1.toString()))
+        .andExpect(jsonPath("$[0].programmeId").value(1))
+        .andExpect(jsonPath("$[0].programmeName").value(PROGRAMME_NAME))
+        .andExpect(jsonPath("$[0].programmeNumber").value(PROGRAMME_NUMBER))
+        .andExpect(jsonPath("$[0].curriculumMemberships", hasSize(2)))
+        .andExpect(jsonPath("$[0].curriculumMemberships[*].id")
+            .value(containsInAnyOrder(11, 12)))
+        .andExpect(jsonPath("$[0].curricula", hasSize(2)))
+        .andExpect(jsonPath("$[0].curricula[*].id")
+            .value(containsInAnyOrder((int) CURRICULUM_ID1, (int) CURRICULUM_ID2)))
+        .andExpect(jsonPath("$[0].curricula[*].name")
+            .value(containsInAnyOrder("curriculum 1", "curriculum 2")));
+
+    verify(programmeMembershipServiceMock).findAllProgrammeMembershipsForTrainee(TRAINEE_ID_LONG);
+  }
+
+  @Test
+  public void getAllProgrammeMembershipsForTraineeShouldIncludeMembershipsWithoutCurricula()
+      throws Exception {
+    ProgrammeMembershipCurriculaDTO pmc = new ProgrammeMembershipCurriculaDTO();
+    pmc.setUuid(PROGRAMME_UUID2);
+    pmc.setProgrammeId(1L);
+    pmc.setCurriculumMemberships(Lists.newArrayList());
+
+    when(programmeMembershipServiceMock.findAllProgrammeMembershipsForTrainee(TRAINEE_ID_LONG))
+        .thenReturn(Lists.newArrayList(pmc));
+
+    mockMvc.perform(get("/api/trainee/{traineeId}/programme-memberships/all", TRAINEE_ID)
+            .contentType(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", hasSize(1)))
+        .andExpect(jsonPath("$[0].uuid").value(PROGRAMME_UUID2.toString()))
+        .andExpect(jsonPath("$[0].curriculumMemberships", hasSize(0)))
+        .andExpect(jsonPath("$[0].curricula", hasSize(0)));
+  }
+
+  @Test
+  public void getAllProgrammeMembershipsForTraineeShouldReturnMultipleMemberships()
+      throws Exception {
+    ProgrammeMembershipCurriculaDTO pmc1 = new ProgrammeMembershipCurriculaDTO();
+    pmc1.setUuid(PROGRAMME_UUID1);
+    ProgrammeMembershipCurriculaDTO pmc2 = new ProgrammeMembershipCurriculaDTO();
+    pmc2.setUuid(PROGRAMME_UUID2);
+
+    when(programmeMembershipServiceMock.findAllProgrammeMembershipsForTrainee(TRAINEE_ID_LONG))
+        .thenReturn(Lists.newArrayList(pmc1, pmc2));
+
+    mockMvc.perform(get("/api/trainee/{traineeId}/programme-memberships/all", TRAINEE_ID))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", hasSize(2)))
+        .andExpect(jsonPath("$[*].uuid")
+            .value(containsInAnyOrder(PROGRAMME_UUID1.toString(), PROGRAMME_UUID2.toString())));
+  }
+
+  @Test
+  public void getAllProgrammeMembershipsForTraineeShouldReturnEmptyListWhenNoneFound()
+      throws Exception {
+    when(programmeMembershipServiceMock.findAllProgrammeMembershipsForTrainee(TRAINEE_ID_LONG))
+        .thenReturn(Collections.emptyList());
+
+    mockMvc.perform(get("/api/trainee/{traineeId}/programme-memberships/all", TRAINEE_ID))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", hasSize(0)));
+
+    verify(programmeMembershipServiceMock).findAllProgrammeMembershipsForTrainee(TRAINEE_ID_LONG);
+  }
+
+  @Test
+  public void getAllProgrammeMembershipsForTraineeShouldReturnBadRequestForInvalidTraineeId()
+      throws Exception {
+    mockMvc.perform(get("/api/trainee/{traineeId}/programme-memberships/all", "not-a-number"))
+        .andExpect(status().isBadRequest());
+
+    verify(programmeMembershipServiceMock, never()).findAllProgrammeMembershipsForTrainee(any());
+  }
+
+  @Test
+  public void getAllProgrammeMembershipsForTraineeShouldNotCallOtherTraineeLookups()
+      throws Exception {
+    when(programmeMembershipServiceMock.findAllProgrammeMembershipsForTrainee(TRAINEE_ID_LONG))
+        .thenReturn(Collections.emptyList());
+
+    mockMvc.perform(get("/api/trainee/{traineeId}/programme-memberships/all", TRAINEE_ID))
+        .andExpect(status().isOk());
+
+    verify(programmeMembershipServiceMock, never()).findProgrammeMembershipsForTrainee(any());
+    verify(programmeMembershipServiceMock, never())
+        .findProgrammeMembershipsForTraineeRolledUp(any());
   }
 
   @Test
