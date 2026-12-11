@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.google.common.collect.Lists;
+import com.google.common.collect.Sets;
 import com.transformuk.hee.tis.tcs.api.dto.CurriculumDTO;
 import com.transformuk.hee.tis.tcs.api.dto.CurriculumMembershipDTO;
 import com.transformuk.hee.tis.tcs.api.dto.ProgrammeMembershipCurriculaDTO;
@@ -216,7 +217,7 @@ public class ProgrammeMembershipResourceTest {
     pmc.setProgrammeName(PROGRAMME_NAME);
     pmc.setProgrammeNumber(PROGRAMME_NUMBER);
     pmc.setCurriculumMemberships(Lists.newArrayList(cm1, cm2));
-    pmc.setCurricula(Lists.newArrayList(curriculum1, curriculum2));
+    pmc.setCurricula(Sets.newHashSet(curriculum1, curriculum2));
 
     when(programmeMembershipServiceMock.findAllProgrammeMembershipsForTrainee(TRAINEE_ID_LONG))
         .thenReturn(Lists.newArrayList(pmc));

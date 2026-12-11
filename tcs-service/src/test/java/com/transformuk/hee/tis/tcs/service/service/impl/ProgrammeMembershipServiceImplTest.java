@@ -452,7 +452,7 @@ public class ProgrammeMembershipServiceImplTest {
     Assert.assertTrue(cms.stream().anyMatch(cm -> CURRICULUM_MEMBERSHIP_ID_1.equals(cm.getId())));
     Assert.assertTrue(cms.stream().anyMatch(cm -> CURRICULUM_MEMBERSHIP_ID_2.equals(cm.getId())));
 
-    List<CurriculumDTO> curricula = pmc.getCurricula();
+    Set<CurriculumDTO> curricula = pmc.getCurricula();
     Assert.assertEquals(2, curricula.size());
     Assert.assertTrue(curricula.stream()
         .anyMatch(c -> Long.valueOf(5L).equals(c.getId()) && "XXX".equals(c.getName())));
@@ -474,7 +474,7 @@ public class ProgrammeMembershipServiceImplTest {
     Assert.assertEquals(1, result.size());
     Assert.assertEquals(2, result.get(0).getCurriculumMemberships().size());
     Assert.assertEquals(1, result.get(0).getCurricula().size());
-    Assert.assertEquals(Long.valueOf(5L), result.get(0).getCurricula().get(0).getId());
+    Assert.assertEquals(Long.valueOf(5L), result.get(0).getCurricula().iterator().next().getId());
   }
 
   @Test

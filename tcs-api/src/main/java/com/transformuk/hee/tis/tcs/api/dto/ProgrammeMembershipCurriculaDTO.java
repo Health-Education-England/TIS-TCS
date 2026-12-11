@@ -1,8 +1,8 @@
 package com.transformuk.hee.tis.tcs.api.dto;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 import lombok.Data;
 
 /**
@@ -24,7 +24,7 @@ public class ProgrammeMembershipCurriculaDTO extends ProgrammeMembershipDTO {
   /**
    * The distinct curricula associated with the programme membership's curriculum memberships.
    */
-  private List<CurriculumDTO> curricula = new ArrayList<>();
+  private Set<CurriculumDTO> curricula = new HashSet<>();
 
   @Override
   public boolean equals(Object o) {

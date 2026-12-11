@@ -29,10 +29,9 @@ import com.transformuk.hee.tis.tcs.service.service.mapper.CurriculumMembershipMa
 import com.transformuk.hee.tis.tcs.service.service.mapper.ProgrammeMembershipDtoMapper;
 import com.transformuk.hee.tis.tcs.service.service.mapper.ProgrammeMembershipMapper;
 import com.transformuk.hee.tis.tcs.service.service.mapper.ProgrammeMembershipSummaryDtoMapper;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -481,16 +480,16 @@ public class ProgrammeMembershipServiceImpl implements ProgrammeMembershipServic
       ProgrammeMembershipCurriculaDTO programmeMembershipCurriculaDto
           = new ProgrammeMembershipCurriculaDTO();
       BeanUtils.copyProperties(pm, programmeMembershipCurriculaDto);
-      Map<Long, CurriculumDTO> curriculaForPm = new LinkedHashMap<>();
+      Set<CurriculumDTO> curriculaForPm = new HashSet<>();
       for (CurriculumMembershipDTO cm : pm.getCurriculumMemberships()) {
         CurriculumDTO curriculumDto = curriculumDTOMap.get(cm.getCurriculumId());
         // deprecated single-curriculum field, behaviour retained for existing consumers
         programmeMembershipCurriculaDto.setCurriculumDTO(curriculumDto);
         if (curriculumDto != null) {
-          curriculaForPm.putIfAbsent(curriculumDto.getId(), curriculumDto);
+          curriculaForPm.add(curriculumDto);
         }
       }
-      programmeMembershipCurriculaDto.setCurricula(new ArrayList<>(curriculaForPm.values()));
+      programmeMembershipCurriculaDto.setCurricula(curriculaForPm);
       result.add(programmeMembershipCurriculaDto);
     }
     return result;
