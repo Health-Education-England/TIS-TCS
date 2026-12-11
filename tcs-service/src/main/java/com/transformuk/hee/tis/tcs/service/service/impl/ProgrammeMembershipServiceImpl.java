@@ -31,6 +31,7 @@ import com.transformuk.hee.tis.tcs.service.service.mapper.ProgrammeMembershipMap
 import com.transformuk.hee.tis.tcs.service.service.mapper.ProgrammeMembershipSummaryDtoMapper;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -424,6 +425,28 @@ public class ProgrammeMembershipServiceImpl implements ProgrammeMembershipServic
 
   @Transactional(readOnly = true)
   @Override
+  public List<ProgrammeMembershipCurriculaDTO> findAllProgrammeMembershipsForTrainee(
+      Long traineeId) {
+    Preconditions.checkNotNull(traineeId);
+
+    List<ProgrammeMembership> foundProgrammeMemberships = programmeMembershipRepository
+        .findByTraineeId(traineeId);
+
+    if (CollectionUtils.isEmpty(foundProgrammeMemberships)) {
+      return Collections.emptyList();
+    }
+    trainingNumberService.populateTrainingNumbers(foundProgrammeMemberships);
+
+    // one DTO per programme membership (uuid is the primary key), with all its curriculum
+    // memberships, including programme memberships that have none
+    List<ProgrammeMembershipDTO> programmeMembershipDtos = foundProgrammeMemberships.stream()
+        .map(programmeMembershipMapper::toDto)
+        .collect(Collectors.toList());
+    return attachCurricula(programmeMembershipDtos);
+  }
+
+  @Transactional(readOnly = true)
+  @Override
   public List<ProgrammeMembershipDTO> findProgrammeMembershipsByProgramme(
       Long programmeId) {
     Preconditions.checkNotNull(programmeId);
@@ -457,10 +480,16 @@ public class ProgrammeMembershipServiceImpl implements ProgrammeMembershipServic
       ProgrammeMembershipCurriculaDTO programmeMembershipCurriculaDto
           = new ProgrammeMembershipCurriculaDTO();
       BeanUtils.copyProperties(pm, programmeMembershipCurriculaDto);
+      Set<CurriculumDTO> curriculaForPm = new HashSet<>();
       for (CurriculumMembershipDTO cm : pm.getCurriculumMemberships()) {
-        programmeMembershipCurriculaDto
-            .setCurriculumDTO(curriculumDTOMap.get(cm.getCurriculumId()));
+        CurriculumDTO curriculumDto = curriculumDTOMap.get(cm.getCurriculumId());
+        // deprecated single-curriculum field, behaviour retained for existing consumers
+        programmeMembershipCurriculaDto.setCurriculumDTO(curriculumDto);
+        if (curriculumDto != null) {
+          curriculaForPm.add(curriculumDto);
+        }
       }
+      programmeMembershipCurriculaDto.setCurricula(curriculaForPm);
       result.add(programmeMembershipCurriculaDto);
     }
     return result;

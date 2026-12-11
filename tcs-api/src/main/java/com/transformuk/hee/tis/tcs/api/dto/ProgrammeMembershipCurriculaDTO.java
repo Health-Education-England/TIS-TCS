@@ -1,5 +1,8 @@
 package com.transformuk.hee.tis.tcs.api.dto;
 
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
 import lombok.Data;
 
 /**
@@ -8,7 +11,20 @@ import lombok.Data;
 @Data
 public class ProgrammeMembershipCurriculaDTO extends ProgrammeMembershipDTO {
 
+  /**
+   * A single curriculum associated with the programme membership.
+   *
+   * @deprecated a programme membership can have multiple curricula, use {@link #curricula}.
+   */
+  @Deprecated(
+      since = "6.34.0"
+  )
   private CurriculumDTO curriculumDTO;
+
+  /**
+   * The distinct curricula associated with the programme membership's curriculum memberships.
+   */
+  private Set<CurriculumDTO> curricula = new HashSet<>();
 
   @Override
   public boolean equals(Object o) {
@@ -21,17 +37,13 @@ public class ProgrammeMembershipCurriculaDTO extends ProgrammeMembershipDTO {
     if (!super.equals(o)) {
       return false;
     }
-
     ProgrammeMembershipCurriculaDTO that = (ProgrammeMembershipCurriculaDTO) o;
-
-    return curriculumDTO != null ? curriculumDTO.equals(that.curriculumDTO)
-        : that.curriculumDTO == null;
+    return Objects.equals(curriculumDTO, that.curriculumDTO)
+        && Objects.equals(curricula, that.curricula);
   }
 
   @Override
   public int hashCode() {
-    int result = super.hashCode();
-    result = 31 * result + (curriculumDTO != null ? curriculumDTO.hashCode() : 0);
-    return result;
+    return Objects.hash(super.hashCode(), curriculumDTO, curricula);
   }
 }

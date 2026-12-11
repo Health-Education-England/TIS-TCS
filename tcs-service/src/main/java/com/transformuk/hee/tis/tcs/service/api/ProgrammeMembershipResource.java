@@ -354,6 +354,23 @@ public class ProgrammeMembershipResource {
   }
 
   /**
+   * GET /trainee/:traineeId/programme-memberships/all : get all programme memberships for a
+   * trainee, including those without curriculum memberships. One entry is returned per programme
+   * membership UUID, containing all its curriculum memberships and associated curricula.
+   *
+   * @param traineeId the id of the trainee
+   * @return the ResponseEntity with status 200 (OK) and the list of programme memberships in body
+   */
+  @GetMapping("/trainee/{traineeId}/programme-memberships/all")
+  @PreAuthorize("hasPermission('tis:people::person:', 'View')")
+  public ResponseEntity<List<ProgrammeMembershipCurriculaDTO>> getAllProgrammeMembershipsForTrainee(
+      @PathVariable Long traineeId) {
+    log.debug("REST request to get all ProgrammeMemberships for trainee {}", traineeId);
+    return ResponseEntity.ok(
+        programmeMembershipService.findAllProgrammeMembershipsForTrainee(traineeId));
+  }
+
+  /**
    * GET /trainee/:traineeId/programme-memberships/rolled-up
    *
    * <p>

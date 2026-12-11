@@ -87,6 +87,16 @@ public interface ProgrammeMembershipService {
   List<ProgrammeMembershipCurriculaDTO> findProgrammeMembershipsForTrainee(Long traineeId);
 
   /**
+   * Get all programme memberships for a trainee, including those without curriculum memberships.
+   * One result is returned per programme membership UUID, with all of its curriculum memberships
+   * and the details of each associated curriculum.
+   *
+   * @param traineeId the tis id of the trainee
+   * @return a list of programme curricula memberships for the trainee, one per UUID
+   */
+  List<ProgrammeMembershipCurriculaDTO> findAllProgrammeMembershipsForTrainee(Long traineeId);
+
+  /**
    * Get a list of ProgrammeMembershipSummaryDTO for a set of UUIDs.
    *
    * @param uuids a list of programme membership UUIDs.
