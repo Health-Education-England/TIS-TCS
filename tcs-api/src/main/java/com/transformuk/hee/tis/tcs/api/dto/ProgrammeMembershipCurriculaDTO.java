@@ -16,7 +16,9 @@ public class ProgrammeMembershipCurriculaDTO extends ProgrammeMembershipDTO {
    *
    * @deprecated a programme membership can have multiple curricula, use {@link #curricula}.
    */
-  @Deprecated
+  @Deprecated(
+      since = "6.34.0"
+  )
   private CurriculumDTO curriculumDTO;
 
   /**
