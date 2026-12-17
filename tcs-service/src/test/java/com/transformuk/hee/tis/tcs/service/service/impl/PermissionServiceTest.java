@@ -1,105 +1,110 @@
 package com.transformuk.hee.tis.tcs.service.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.transformuk.hee.tis.security.model.Trust;
 import com.transformuk.hee.tis.tcs.TestUtils;
 import java.util.Collections;
+import java.util.Optional;
 import java.util.Set;
 import org.assertj.core.util.Sets;
-import org.junit.Assert;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.mockito.InjectMocks;
-import org.mockito.runners.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-@RunWith(MockitoJUnitRunner.class)
-public class PermissionServiceTest {
+@ExtendWith(MockitoExtension.class)
+class PermissionServiceTest {
 
   private static final String TEST_USER = "test user";
   private static final String OTHER_PERMISSION = "random permission";
   private static final String TRUST_ID = "random permission";
+  private static final String DESIGNATED_BODY_CODE_NW = "1-1RSSQ2H";
 
   @InjectMocks
   private PermissionService testObj;
 
   @Test
-  public void canViewSensitiveDataShouldReturnTrueWhenUserHasCorrectPermission() {
+  void canViewSensitiveDataShouldReturnTrueWhenUserHasCorrectPermission() {
     TestUtils.mockUserProfileWithPermissions(TEST_USER,
         Sets.newLinkedHashSet(PermissionService.VIEW_SENSITIVE_DATA_ROLE));
     boolean result = testObj.canViewSensitiveData();
 
-    Assert.assertTrue(result);
+    assertTrue(result);
   }
 
   @Test
-  public void canViewSensitiveDataShouldReturnFalseWhenUserDoesNotHaveCorrectPermission() {
+  void canViewSensitiveDataShouldReturnFalseWhenUserDoesNotHaveCorrectPermission() {
     TestUtils.mockUserProfileWithPermissions(TEST_USER, Sets.newLinkedHashSet(OTHER_PERMISSION));
     boolean result = testObj.canViewSensitiveData();
 
-    Assert.assertFalse(result);
+    assertFalse(result);
   }
 
   @Test
-  public void canEditSensitiveDataShouldReturnTrueWhenUserHasCorrectPermission() {
+  void canEditSensitiveDataShouldReturnTrueWhenUserHasCorrectPermission() {
     TestUtils.mockUserProfileWithPermissions(TEST_USER,
         Sets.newLinkedHashSet(PermissionService.EDIT_SENSITIVE_DATA_ROLE));
     boolean result = testObj.canEditSensitiveData();
 
-    Assert.assertTrue(result);
+    assertTrue(result);
   }
 
   @Test
-  public void canEditSensitiveDataShouldReturnFalseWhenUserDoesNotHaveCorrectPermission() {
+  void canEditSensitiveDataShouldReturnFalseWhenUserDoesNotHaveCorrectPermission() {
     TestUtils.mockUserProfileWithPermissions(TEST_USER, Sets.newLinkedHashSet(OTHER_PERMISSION));
     boolean result = testObj.canEditSensitiveData();
 
-    Assert.assertFalse(result);
+    assertFalse(result);
   }
 
   @Test
-  public void isUserTrustAdminWillReturnTrueWhenTheyHaveAnAssociatedTrust() {
+  void isUserTrustAdminWillReturnTrueWhenTheyHaveAnAssociatedTrust() {
     Trust trust = new Trust(1L, "ABC", "ST TRUST");
     TestUtils.mockUserProfileWithAssociatedTrusts(TEST_USER, Sets.newLinkedHashSet(trust));
     boolean result = testObj.isUserTrustAdmin();
 
-    Assert.assertTrue(result);
+    assertTrue(result);
 
   }
 
   @Test
-  public void isUserTrustAdminWillReturnFalseWhenTheyHaveNoAssociatedTrust() {
+  void isUserTrustAdminWillReturnFalseWhenTheyHaveNoAssociatedTrust() {
 
     TestUtils.mockUserProfileWithAssociatedTrusts(TEST_USER, Sets.newLinkedHashSet());
     boolean result1 = testObj.isUserTrustAdmin();
 
-    Assert.assertFalse(result1);
+    assertFalse(result1);
 
     TestUtils.mockUserProfileWithAssociatedTrusts(TEST_USER, null);
     boolean result2 = testObj.isUserTrustAdmin();
 
-    Assert.assertFalse(result2);
+    assertFalse(result2);
   }
 
   @Test
-  public void canApprovePlacementWillReturnTrueWhenUserHasCorrectPermission() {
+  void canApprovePlacementWillReturnTrueWhenUserHasCorrectPermission() {
     TestUtils.mockUserProfileWithPermissions(TEST_USER,
         Sets.newLinkedHashSet(PermissionService.APPROVE_PLACEMENT_PERM));
     boolean result = testObj.canApprovePlacement();
 
-    Assert.assertTrue(result);
+    assertTrue(result);
   }
 
   @Test
-  public void canApprovePlacementWillReturnFalseWhenUserDoesNotHaveCorrectPermission() {
+  void canApprovePlacementWillReturnFalseWhenUserDoesNotHaveCorrectPermission() {
     TestUtils.mockUserProfileWithPermissions(TEST_USER, Sets.newLinkedHashSet(OTHER_PERMISSION));
     boolean result = testObj.canApprovePlacement();
 
-    Assert.assertFalse(result);
+    assertFalse(result);
   }
 
   @Test
-  public void shouldGetUserProfileDesignatedBodies() {
+  void shouldGetUserProfileDesignatedBodies() {
     TestUtils.mockUserprofile("jamesh", "1-1RUZV6H");
     Set<String> expectedBodies = Collections.singleton("1-1RUZV6H");
 
@@ -108,31 +113,73 @@ public class PermissionServiceTest {
   }
 
   @Test
-  public void isUserLeadEmployerShouldReturnTrueWhenUserHasLeadEmployerRole() {
+  void isUserLeadEmployerShouldReturnTrueWhenUserHasLeadEmployerRole() {
     TestUtils.mockUserProfileWithRolesAndAssociations(TEST_USER,
         Sets.newLinkedHashSet(PermissionService.LEAD_EMPLOYER_ROLE, "Other Role"),
         Collections.emptySet(), Collections.emptySet());
     boolean result = testObj.isUserLeadEmployer();
 
-    Assert.assertTrue(result);
+    assertTrue(result);
   }
 
   @Test
-  public void isUserLeadEmployerShouldReturnFalseWhenUserDoesNotHaveLeadEmployerRole() {
+  void isUserLeadEmployerShouldReturnFalseWhenUserDoesNotHaveLeadEmployerRole() {
     TestUtils.mockUserProfileWithRolesAndAssociations(TEST_USER,
         Sets.newLinkedHashSet("Other Role"), Collections.emptySet(), Collections.emptySet());
     boolean result = testObj.isUserLeadEmployer();
 
-    Assert.assertFalse(result);
+    assertFalse(result);
   }
 
   @Test
-  public void isUserLeadEmployerShouldReturnFalseWhenUserHasNoRoles() {
+  void isUserLeadEmployerShouldReturnFalseWhenUserHasNoRoles() {
     TestUtils.mockUserProfileWithRolesAndAssociations(TEST_USER,
         Collections.emptySet(), Collections.emptySet(), Collections.emptySet());
     boolean result = testObj.isUserLeadEmployer();
 
-    Assert.assertFalse(result);
+    assertFalse(result);
+  }
+
+  @Test
+  void getLeadEmployerOwnersShouldReturnEmptyWhenUserIsNotLeadEmployer() {
+    TestUtils.mockUserProfileWithRolesAndDesignatedBodies(TEST_USER,
+        Sets.newLinkedHashSet("Other Role"),
+        Sets.newLinkedHashSet(DESIGNATED_BODY_CODE_NW));
+
+    assertFalse(testObj.getLeadEmployerOwners().isPresent());
+  }
+
+  @ParameterizedTest(name = "designated bodies: {0}")
+  @NullAndEmptySource
+  void getLeadEmployerOwnersShouldReturnEmptyWhenNoDesignatedBodies(
+      Set<String> designatedBodies) {
+    TestUtils.mockUserProfileWithRolesAndDesignatedBodies(TEST_USER,
+        Sets.newLinkedHashSet(PermissionService.LEAD_EMPLOYER_ROLE), designatedBodies);
+
+    assertFalse(testObj.getLeadEmployerOwners().isPresent());
+  }
+
+  @Test
+  void getLeadEmployerOwnersShouldMapDesignatedBodiesToOwners() {
+    TestUtils.mockUserProfileWithRolesAndDesignatedBodies(TEST_USER,
+        Sets.newLinkedHashSet(PermissionService.LEAD_EMPLOYER_ROLE),
+        Sets.newLinkedHashSet(DESIGNATED_BODY_CODE_NW));
+
+    Optional<Set<String>> result = testObj.getLeadEmployerOwners();
+
+    assertTrue(result.isPresent());
+    assertEquals(Sets.newLinkedHashSet("North West"), result.get());
+  }
+
+  @Test
+  void getLeadEmployerOwnersShouldReturnEmptySetWhenDesignatedBodiesMapToNoOwner() {
+    TestUtils.mockUserProfileWithRolesAndDesignatedBodies(TEST_USER,
+        Sets.newLinkedHashSet(PermissionService.LEAD_EMPLOYER_ROLE),
+        Sets.newLinkedHashSet("UNKNOWN"));
+
+    Optional<Set<String>> result = testObj.getLeadEmployerOwners();
+
+    assertTrue(result.isPresent());
+    assertTrue(result.get().isEmpty());
   }
 }
-

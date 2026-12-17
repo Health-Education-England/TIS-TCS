@@ -66,5 +66,21 @@ public class TestUtils {
 
     SecurityContextHolder.getContext().setAuthentication(authenticationToken);
   }
-}
 
+  public static void mockUserProfileWithRolesAndDesignatedBodies(
+      String userName, Set<String> roles, Set<String> designatedBodyCodes) {
+
+    UserProfile userProfile = new UserProfile();
+    userProfile.setUserName(userName);
+    userProfile.setRoles(roles);
+    userProfile.setDesignatedBodyCodes(designatedBodyCodes);
+
+    AuthenticatedUser authenticatedUser =
+        new AuthenticatedUser(userName, "dummyToken", userProfile, null);
+
+    UsernamePasswordAuthenticationToken authenticationToken =
+        new UsernamePasswordAuthenticationToken(authenticatedUser, null);
+
+    SecurityContextHolder.getContext().setAuthentication(authenticationToken);
+  }
+}

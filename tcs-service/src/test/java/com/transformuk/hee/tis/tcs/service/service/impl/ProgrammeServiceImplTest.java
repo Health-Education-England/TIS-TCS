@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -16,10 +18,16 @@ import com.transformuk.hee.tis.tcs.service.event.ProgrammeSavedEvent;
 import com.transformuk.hee.tis.tcs.service.model.Programme;
 import com.transformuk.hee.tis.tcs.service.repository.ProgrammeRepository;
 import com.transformuk.hee.tis.tcs.service.service.mapper.ProgrammeMapper;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import javax.persistence.criteria.CriteriaBuilder;
+import javax.persistence.criteria.CriteriaQuery;
+import javax.persistence.criteria.Path;
+import javax.persistence.criteria.Root;
 import org.assertj.core.util.Lists;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -288,5 +296,79 @@ class ProgrammeServiceImplTest {
     when(programmeMapperMock.programmeToProgrammeDTO(any())).thenReturn(programmeDTO);
     Page<ProgrammeDTO> result = testObj.advancedSearch("", null, null);
     assertEquals(programmeDTO, result.getContent().get(0));
+  }
+
+  @Test
+  void findAllShouldRestrictLeadEmployerToDesignatedBodyOwners() {
+    when(permissionServiceMock.getLeadEmployerOwners())
+        .thenReturn(Optional.of(Set.of("North West")));
+    when(programmeRepositoryMock
+        .findAll(specificationCaptor.capture(), pageableArgumentCaptor.capture()))
+        .thenReturn(new PageImpl<>(Lists.newArrayList()));
+
+    testObj.findAll(null);
+
+    verify(programmeRepositoryMock, never()).findAll(nullable(Pageable.class));
+    assertSpecFiltersOwnerBy(specificationCaptor.getValue(), "North West");
+  }
+
+  @Test
+  void advancedSearchShouldRestrictLeadEmployerToDesignatedBodyOwners() {
+    when(permissionServiceMock.getLeadEmployerOwners())
+        .thenReturn(Optional.of(Set.of("North West")));
+    when(programmeRepositoryMock
+        .findAll(specificationCaptor.capture(), pageableArgumentCaptor.capture()))
+        .thenReturn(new PageImpl<>(Lists.newArrayList()));
+
+    testObj.advancedSearch("", null, null);
+
+    assertSpecFiltersOwnerBy(specificationCaptor.getValue(), "North West");
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void findAllShouldMatchNothingWhenLeadEmployerDesignatedBodiesMapToNoOwner() {
+    when(permissionServiceMock.getLeadEmployerOwners())
+        .thenReturn(Optional.of(Collections.emptySet()));
+    when(programmeRepositoryMock
+        .findAll(specificationCaptor.capture(), pageableArgumentCaptor.capture()))
+        .thenReturn(new PageImpl<>(Lists.newArrayList()));
+
+    testObj.findAll(null);
+
+    Root<Programme> root = mock(Root.class);
+    CriteriaQuery<?> query = mock(CriteriaQuery.class);
+    CriteriaBuilder cb = mock(CriteriaBuilder.class);
+    specificationCaptor.getValue().toPredicate(root, query, cb);
+
+    verify(cb).disjunction();
+  }
+
+  @Test
+  void findAllShouldNotRestrictWhenNoLeadEmployerRestriction() {
+    when(permissionServiceMock.getLeadEmployerOwners()).thenReturn(Optional.empty());
+    when(programmeRepositoryMock.findAll(nullable(Pageable.class)))
+        .thenReturn(new PageImpl<>(Lists.newArrayList()));
+
+    testObj.findAll(null);
+
+    verify(programmeRepositoryMock).findAll(nullable(Pageable.class));
+  }
+
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private void assertSpecFiltersOwnerBy(Specification<Programme> spec, String owner) {
+    Root<Programme> root = mock(Root.class);
+    CriteriaQuery<?> query = mock(CriteriaQuery.class);
+    CriteriaBuilder cb = mock(CriteriaBuilder.class);
+    Path ownerPath = mock(Path.class);
+    CriteriaBuilder.In in = mock(CriteriaBuilder.In.class);
+
+    when(root.get("owner")).thenReturn(ownerPath);
+    when(cb.in(ownerPath)).thenReturn(in);
+
+    spec.toPredicate(root, query, cb);
+
+    verify(cb).in(ownerPath);
+    verify(in).value(owner);
   }
 }

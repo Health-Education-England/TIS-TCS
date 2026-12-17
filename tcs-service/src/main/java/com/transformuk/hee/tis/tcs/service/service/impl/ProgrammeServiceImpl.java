@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
@@ -131,7 +132,12 @@ public class ProgrammeServiceImpl implements ProgrammeService {
   }
 
   /**
-   * Get all the programmes.
+   * Get all the programmes visible to the current user.
+   *
+   * <p>Results are restricted for Programme Observers (to their assigned programmes) and for Lead
+   * Employers (to programmes owned by their designated bodies). This method is also used by the
+   * ETL endpoint {@code GET /bulk-programmes}; the ETL account does not hold either role, so it is
+   * unaffected by these restrictions.
    *
    * @param pageable the pagination information
    * @return the list of entities
@@ -140,12 +146,17 @@ public class ProgrammeServiceImpl implements ProgrammeService {
   @Transactional(readOnly = true)
   public Page<ProgrammeDTO> findAll(Pageable pageable) {
     log.debug("Request to get all Programmes");
-    Page<Programme> result = null;
+    List<Specification<Programme>> specs = new ArrayList<>();
     if (permissionService.isProgrammeObserver()) {
-      Specification spec = in("id", new ArrayList<>(permissionService.getUsersProgrammeIds()));
-      result = programmeRepository.findAll(Specification.where(spec), pageable);
-    } else {
+      specs.add(in("id", new ArrayList<>(permissionService.getUsersProgrammeIds())));
+    }
+    leadEmployerOwnerSpec().ifPresent(specs::add);
+
+    Page<Programme> result;
+    if (specs.isEmpty()) {
       result = programmeRepository.findAll(pageable);
+    } else {
+      result = programmeRepository.findAll(combineSpecs(specs), pageable);
     }
     return result.map(programmeMapper::programmeToProgrammeDTO);
   }
@@ -180,6 +191,7 @@ public class ProgrammeServiceImpl implements ProgrammeService {
     if (permissionService.isProgrammeObserver()) {
       specs.add(in("id", new ArrayList<>(permissionService.getUsersProgrammeIds())));
     }
+    leadEmployerOwnerSpec().ifPresent(specs::add);
 
     // add the column filters criteria
     if (columnFilters != null && !columnFilters.isEmpty()) {
@@ -187,17 +199,32 @@ public class ProgrammeServiceImpl implements ProgrammeService {
     }
     Page<Programme> result;
     if (!specs.isEmpty()) {
-      Specification<Programme> fullSpec = Specification.where(specs.get(0));
-      // add the rest of the specs that made it in
-      for (int i = 1; i < specs.size(); i++) {
-        fullSpec = fullSpec.and(specs.get(i));
-      }
-      result = programmeRepository.findAll(fullSpec, pageable);
+      result = programmeRepository.findAll(combineSpecs(specs), pageable);
     } else {
       result = programmeRepository.findAll(pageable);
     }
 
     return result.map(programmeMapper::programmeToProgrammeDTO);
+  }
+
+  /**
+   * Restrict Lead Employer users to programmes owned by their designated bodies.
+   *
+   * @return the owner specification, or empty if no restriction applies
+   */
+  private Optional<Specification<Programme>> leadEmployerOwnerSpec() {
+    return permissionService.getLeadEmployerOwners().map(owners -> owners.isEmpty()
+        // DBCs present but none map to a known owner: match nothing
+        ? (root, query, cb) -> cb.disjunction()
+        : in("owner", new ArrayList<>(owners)));
+  }
+
+  private static Specification<Programme> combineSpecs(List<Specification<Programme>> specs) {
+    Specification<Programme> fullSpec = Specification.where(specs.get(0));
+    for (int i = 1; i < specs.size(); i++) {
+      fullSpec = fullSpec.and(specs.get(i));
+    }
+    return fullSpec;
   }
 
   /**

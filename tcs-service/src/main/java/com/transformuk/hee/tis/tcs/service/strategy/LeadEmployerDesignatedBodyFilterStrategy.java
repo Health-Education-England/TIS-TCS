@@ -2,11 +2,8 @@ package com.transformuk.hee.tis.tcs.service.strategy;
 
 import com.transformuk.hee.tis.tcs.service.model.ColumnFilter;
 import com.transformuk.hee.tis.tcs.service.service.impl.PermissionService;
-import com.transformuk.hee.tis.tcs.service.service.mapper.DesignatedBodyMapper;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import org.apache.commons.collections4.CollectionUtils;
 import org.elasticsearch.common.collect.Tuple;
 import org.elasticsearch.index.query.BoolQueryBuilder;
 import org.elasticsearch.index.query.QueryBuilders;
@@ -45,24 +42,15 @@ public class LeadEmployerDesignatedBodyFilterStrategy implements RoleBasedFilter
    * @return the filter, or empty if the user is not a Lead Employer or has no designated bodies
    */
   public Optional<BoolQueryBuilder> getOwnerFilter(String ownerField) {
-    if (!permissionService.isUserLeadEmployer()) {
-      return Optional.empty();
-    }
-
-    Set<String> dbcs = permissionService.getUserProfileDesignatedBodies();
-    if (CollectionUtils.isEmpty(dbcs)) {
-      return Optional.empty();
-    }
-
-    Set<String> owners = DesignatedBodyMapper.map(dbcs);
-    BoolQueryBuilder filter = new BoolQueryBuilder();
-
-    if (owners.isEmpty()) {
-      // DBCs present but none map to a known owner: do not leak other data
-      filter.mustNot(QueryBuilders.matchAllQuery());
-    } else {
-      filter.must(QueryBuilders.termsQuery(ownerField, owners));
-    }
-    return Optional.of(filter);
+    return permissionService.getLeadEmployerOwners().map(owners -> {
+      BoolQueryBuilder filter = new BoolQueryBuilder();
+      if (owners.isEmpty()) {
+        // DBCs present but none map to a known owner: do not leak other data
+        filter.mustNot(QueryBuilders.matchAllQuery());
+      } else {
+        filter.must(QueryBuilders.termsQuery(ownerField, owners));
+      }
+      return filter;
+    });
   }
 }

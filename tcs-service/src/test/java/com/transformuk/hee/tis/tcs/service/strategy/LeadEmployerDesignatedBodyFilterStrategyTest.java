@@ -13,8 +13,6 @@ import org.elasticsearch.common.collect.Tuple;
 import org.elasticsearch.index.query.BoolQueryBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,7 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class LeadEmployerDesignatedBodyFilterStrategyTest {
 
-  private static final String DESIGNATED_BODY_NW = "1-1RSSQ2H";
+  private static final String OWNER_NW = "North West";
   @Mock
   private PermissionService permissionService;
 
@@ -30,24 +28,14 @@ class LeadEmployerDesignatedBodyFilterStrategyTest {
   private LeadEmployerDesignatedBodyFilterStrategy strategy;
 
   @Test
-  void shouldNotFilterWhenUserIsNotLeadEmployer() {
-    when(permissionService.isUserLeadEmployer()).thenReturn(false);
-    assertFalse(strategy.getFilter(Collections.emptyList()).isPresent());
-  }
-
-  @ParameterizedTest(name = "designated bodies: {0}")
-  @NullAndEmptySource
-  void shouldNotFilterWhenLeadEmployerHasNoDesignatedBodies(Set<String> designatedBodies) {
-    when(permissionService.isUserLeadEmployer()).thenReturn(true);
-    when(permissionService.getUserProfileDesignatedBodies()).thenReturn(designatedBodies);
-
+  void shouldNotFilterWhenNoLeadEmployerRestriction() {
+    when(permissionService.getLeadEmployerOwners()).thenReturn(Optional.empty());
     assertFalse(strategy.getFilter(Collections.emptyList()).isPresent());
   }
 
   @Test
   void shouldFilterByOwnersMatchingDesignatedBodies() {
-    when(permissionService.isUserLeadEmployer()).thenReturn(true);
-    when(permissionService.getUserProfileDesignatedBodies()).thenReturn(Set.of(DESIGNATED_BODY_NW));
+    when(permissionService.getLeadEmployerOwners()).thenReturn(Optional.of(Set.of(OWNER_NW)));
 
     Optional<Tuple<String, BoolQueryBuilder>> result =
         strategy.getFilter(Collections.emptyList());
@@ -56,13 +44,12 @@ class LeadEmployerDesignatedBodyFilterStrategyTest {
     assertEquals(LeadEmployerDesignatedBodyFilterStrategy.FILTER_NAME, result.get().v1());
     String query = result.get().v2().toString();
     assertTrue(query.contains("currentOwner"));
-    assertTrue(query.contains("North West"));
+    assertTrue(query.contains(OWNER_NW));
   }
 
   @Test
   void shouldBuildOwnerFilterOnGivenField() {
-    when(permissionService.isUserLeadEmployer()).thenReturn(true);
-    when(permissionService.getUserProfileDesignatedBodies()).thenReturn(Set.of(DESIGNATED_BODY_NW));
+    when(permissionService.getLeadEmployerOwners()).thenReturn(Optional.of(Set.of(OWNER_NW)));
 
     Optional<BoolQueryBuilder> result = strategy.getOwnerFilter("owner");
 
@@ -70,13 +57,13 @@ class LeadEmployerDesignatedBodyFilterStrategyTest {
     String query = result.get().toString();
     assertTrue(query.contains("\"owner\""));
     assertFalse(query.contains("currentOwner"));
-    assertTrue(query.contains("North West"));
+    assertTrue(query.contains(OWNER_NW));
   }
 
   @Test
   void shouldBlockAllWhenDesignatedBodiesMapToNoOwner() {
-    when(permissionService.isUserLeadEmployer()).thenReturn(true);
-    when(permissionService.getUserProfileDesignatedBodies()).thenReturn(Set.of("UNKNOWN"));
+    when(permissionService.getLeadEmployerOwners())
+        .thenReturn(Optional.of(Collections.emptySet()));
 
     Optional<Tuple<String, BoolQueryBuilder>> result =
         strategy.getFilter(Collections.emptyList());
@@ -86,4 +73,3 @@ class LeadEmployerDesignatedBodyFilterStrategyTest {
     assertTrue(result.get().v2().toString().contains("match_all"));
   }
 }
-

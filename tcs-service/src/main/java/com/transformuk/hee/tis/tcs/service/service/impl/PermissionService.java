@@ -4,7 +4,9 @@ import com.transformuk.hee.tis.security.model.Programme;
 import com.transformuk.hee.tis.security.model.Trust;
 import com.transformuk.hee.tis.security.model.UserProfile;
 import com.transformuk.hee.tis.security.util.TisSecurityHelper;
+import com.transformuk.hee.tis.tcs.service.service.mapper.DesignatedBodyMapper;
 import java.util.Collections;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
@@ -89,5 +91,23 @@ public class PermissionService {
     UserProfile loggedInUserProfile = TisSecurityHelper.getProfileFromContext();
     Set<String> roles = loggedInUserProfile.getRoles();
     return roles != null && roles.contains(LEAD_EMPLOYER_ROLE);
+  }
+
+  /**
+   * Get the owners a Lead Employer user is restricted to, based on their designated bodies.
+   *
+   * @return empty if no restriction applies (not a Lead Employer, or no designated bodies);
+   *     otherwise the set of allowed owners, which may be empty if none of the designated bodies
+   *     map to a known owner (meaning nothing should be visible)
+   */
+  public Optional<Set<String>> getLeadEmployerOwners() {
+    if (!isUserLeadEmployer()) {
+      return Optional.empty();
+    }
+    Set<String> dbcs = getUserProfileDesignatedBodies();
+    if (CollectionUtils.isEmpty(dbcs)) {
+      return Optional.empty();
+    }
+    return Optional.of(DesignatedBodyMapper.map(dbcs));
   }
 }

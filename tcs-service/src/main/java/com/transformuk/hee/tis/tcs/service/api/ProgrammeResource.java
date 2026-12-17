@@ -179,6 +179,11 @@ public class ProgrammeResource {
   /**
    * GET  /bulk-programmes : get all the programmes. This endpoint is specifically for the ETL
    *
+   * <p>Note: this reuses {@link ProgrammeService#findAll(Pageable)}, which applies the
+   * role-based restrictions of the calling user (Programme Observer and Lead Employer). The ETL
+   * account is not expected to hold either role, so all programmes are returned. If the ETL
+   * account is ever given one of those roles, this endpoint will need an unrestricted query.
+   *
    * @param pageable the pagination information
    * @return the ResponseEntity with status 200 (OK) and the list of programmes in body
    * @throws URISyntaxException if there is an error to generate the pagination HTTP headers
