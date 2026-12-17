@@ -23,6 +23,7 @@ public class PermissionService {
   protected static final String EDIT_SENSITIVE_DATA_ROLE = "personsensitive:add:modify:entities";
   protected static final String APPROVE_PLACEMENT_PERM = "placement:approve";
   protected static final String BULK_UPLOAD_USER = "bulk_upload";
+  protected static final String LEAD_EMPLOYER_ROLE = "Lead Employer";
 
   public boolean isUserNameBulkUpload() {
     UserProfile loggedInUserProfile = TisSecurityHelper.getProfileFromContext();
@@ -82,5 +83,11 @@ public class PermissionService {
   public Set<String> getUserProfileDesignatedBodies() {
     UserProfile loggedInUserProfile = TisSecurityHelper.getProfileFromContext();
     return loggedInUserProfile.getDesignatedBodyCodes();
+  }
+
+  public boolean isUserLeadEmployer() {
+    UserProfile loggedInUserProfile = TisSecurityHelper.getProfileFromContext();
+    Set<String> roles = loggedInUserProfile.getRoles();
+    return roles != null && roles.contains(LEAD_EMPLOYER_ROLE);
   }
 }

@@ -31,6 +31,7 @@ import com.transformuk.hee.tis.tcs.service.model.ColumnFilter;
 import com.transformuk.hee.tis.tcs.service.service.helper.SqlQuerySupplier;
 import com.transformuk.hee.tis.tcs.service.service.impl.PermissionService;
 import com.transformuk.hee.tis.tcs.service.service.mapper.PostViewMapper;
+import com.transformuk.hee.tis.tcs.service.strategy.LeadEmployerDesignatedBodyFilterStrategy;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -115,6 +116,7 @@ public class PostElasticSearchService {
   private final PostViewMapper postViewMapper;
   private final SqlQuerySupplier sqlQuerySupplier;
   private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
+  private final LeadEmployerDesignatedBodyFilterStrategy leadEmployerFilterStrategy;
 
   /**
    * Constructor for PostElasticSearchService.
@@ -128,19 +130,23 @@ public class PostElasticSearchService {
    *                         data
    * @param namedParameterJdbcTemplate the jdbc template to use for running queries against the
    *                                   database
+   * @param leadEmployerFilterStrategy the strategy to use for restricting Lead Employer users to
+   *                                   posts owned by their designated bodies
    */
   public PostElasticSearchService(PostViewDecorator postViewDecorator,
       ElasticsearchOperations elasticsearchOperations,
       PermissionService permissionService,
       PostViewMapper postViewMapper,
       SqlQuerySupplier sqlQuerySupplier,
-      NamedParameterJdbcTemplate namedParameterJdbcTemplate) {
+      NamedParameterJdbcTemplate namedParameterJdbcTemplate,
+      LeadEmployerDesignatedBodyFilterStrategy leadEmployerFilterStrategy) {
     this.postViewDecorator = postViewDecorator;
     this.elasticsearchOperations = elasticsearchOperations;
     this.permissionService = permissionService;
     this.postViewMapper = postViewMapper;
     this.sqlQuerySupplier = sqlQuerySupplier;
     this.namedParameterJdbcTemplate = namedParameterJdbcTemplate;
+    this.leadEmployerFilterStrategy = leadEmployerFilterStrategy;
   }
 
   /**
@@ -287,6 +293,8 @@ public class PostElasticSearchService {
       Collection<Long> usersProgrammeIds = permissionService.getUsersProgrammeIds();
       query.must(QueryBuilders.termsQuery(PROGRAMME_IDS, usersProgrammeIds));
     }
+
+    leadEmployerFilterStrategy.getOwnerFilter(OWNER).ifPresent(query::must);
   }
 
   private BoolQueryBuilder buildColumnFiltersQuery(List<ColumnFilter> columnFilters) {

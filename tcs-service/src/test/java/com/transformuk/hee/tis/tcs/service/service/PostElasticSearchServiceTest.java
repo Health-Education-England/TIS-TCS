@@ -47,11 +47,15 @@ import com.transformuk.hee.tis.tcs.service.service.helper.SqlQuerySupplier;
 import com.transformuk.hee.tis.tcs.service.service.impl.PermissionService;
 import com.transformuk.hee.tis.tcs.service.service.mapper.PostViewMapper;
 import com.transformuk.hee.tis.tcs.service.mapper.PostViewRowMapper;
+import com.transformuk.hee.tis.tcs.service.strategy.LeadEmployerDesignatedBodyFilterStrategy;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.elasticsearch.index.query.BoolQueryBuilder;
+import org.elasticsearch.index.query.QueryBuilders;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -98,6 +102,8 @@ class PostElasticSearchServiceTest {
   private NamedParameterJdbcTemplate namedParameterJdbcTemplate;
   @Mock
   private IndexOperations indexOperations;
+  @Mock
+  private LeadEmployerDesignatedBodyFilterStrategy leadEmployerFilterStrategy;
 
   @InjectMocks
   private PostElasticSearchService postElasticSearchService;
@@ -411,6 +417,56 @@ class PostElasticSearchServiceTest {
     String queryAsString = queryCaptor.getValue().getQuery().toString();
 
     assertThat(queryAsString).contains("programmeIds", "100", "200");
+  }
+
+  @Test
+  void shouldApplyLeadEmployerDesignatedBodyFilterOnOwnerField() {
+    Pageable pageable = PageRequest.of(0, 20, Sort.by("id"));
+
+    BoolQueryBuilder leadEmployerFilter = new BoolQueryBuilder()
+        .must(QueryBuilders.termsQuery("owner", "East of England"));
+    when(leadEmployerFilterStrategy.getOwnerFilter("owner"))
+        .thenReturn(Optional.of(leadEmployerFilter));
+
+    SearchHits<PostView> mockedSearchHits = searchHits(postView);
+
+    when(elasticsearchOperations.search(any(NativeSearchQuery.class), eq(PostView.class)))
+        .thenReturn(mockedSearchHits);
+
+    postElasticSearchService.searchForPage(null, Collections.emptyList(), pageable);
+
+    ArgumentCaptor<NativeSearchQuery> queryCaptor =
+        ArgumentCaptor.forClass(NativeSearchQuery.class);
+
+    verify(elasticsearchOperations).search(queryCaptor.capture(), eq(PostView.class));
+    verify(leadEmployerFilterStrategy).getOwnerFilter("owner");
+
+    String queryAsString = queryCaptor.getValue().getQuery().toString();
+
+    assertThat(queryAsString).contains("owner", "East of England");
+  }
+
+  @Test
+  void shouldNotApplyLeadEmployerFilterWhenStrategyReturnsEmpty() {
+    Pageable pageable = PageRequest.of(0, 20, Sort.by("id"));
+
+    when(leadEmployerFilterStrategy.getOwnerFilter("owner")).thenReturn(Optional.empty());
+
+    SearchHits<PostView> mockedSearchHits = searchHits(postView);
+
+    when(elasticsearchOperations.search(any(NativeSearchQuery.class), eq(PostView.class)))
+        .thenReturn(mockedSearchHits);
+
+    postElasticSearchService.searchForPage(null, Collections.emptyList(), pageable);
+
+    ArgumentCaptor<NativeSearchQuery> queryCaptor =
+        ArgumentCaptor.forClass(NativeSearchQuery.class);
+
+    verify(elasticsearchOperations).search(queryCaptor.capture(), eq(PostView.class));
+
+    String queryAsString = queryCaptor.getValue().getQuery().toString();
+
+    assertThat(queryAsString).doesNotContain("owner");
   }
 
   @SuppressWarnings("unchecked")

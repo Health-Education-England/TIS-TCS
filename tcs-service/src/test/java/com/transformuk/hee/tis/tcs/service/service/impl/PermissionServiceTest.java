@@ -106,4 +106,33 @@ public class PermissionServiceTest {
     Set<String> result = testObj.getUserProfileDesignatedBodies();
     assertEquals(expectedBodies, result);
   }
+
+  @Test
+  public void isUserLeadEmployerShouldReturnTrueWhenUserHasLeadEmployerRole() {
+    TestUtils.mockUserProfileWithRolesAndAssociations(TEST_USER,
+        Sets.newLinkedHashSet(PermissionService.LEAD_EMPLOYER_ROLE, "Other Role"),
+        Collections.emptySet(), Collections.emptySet());
+    boolean result = testObj.isUserLeadEmployer();
+
+    Assert.assertTrue(result);
+  }
+
+  @Test
+  public void isUserLeadEmployerShouldReturnFalseWhenUserDoesNotHaveLeadEmployerRole() {
+    TestUtils.mockUserProfileWithRolesAndAssociations(TEST_USER,
+        Sets.newLinkedHashSet("Other Role"), Collections.emptySet(), Collections.emptySet());
+    boolean result = testObj.isUserLeadEmployer();
+
+    Assert.assertFalse(result);
+  }
+
+  @Test
+  public void isUserLeadEmployerShouldReturnFalseWhenUserHasNoRoles() {
+    TestUtils.mockUserProfileWithRolesAndAssociations(TEST_USER,
+        Collections.emptySet(), Collections.emptySet(), Collections.emptySet());
+    boolean result = testObj.isUserLeadEmployer();
+
+    Assert.assertFalse(result);
+  }
 }
+
